@@ -5,6 +5,8 @@ import type { SplitResult, Verdict } from '../types/api';
 interface SentenceProps {
   result: SplitResult | null;
   loading?: boolean;
+  emptyMode?: 'demo' | 'listening' | 'waiting_phones';
+  emptySubtitle?: string | null;
 }
 
 interface VerdictCopy {
@@ -68,7 +70,12 @@ function getVerdictCopy(verdict: Verdict): VerdictCopy {
   }
 }
 
-export function Sentence({ result, loading = false }: SentenceProps) {
+export function Sentence({
+  result,
+  loading = false,
+  emptyMode = 'demo',
+  emptySubtitle = null,
+}: SentenceProps) {
   const animatedHomeDb = useAnimatedNumber(result ? result.home_db : null);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const lastVerdictRef = useRef<Verdict | null>(null);
@@ -90,6 +97,8 @@ export function Sentence({ result, loading = false }: SentenceProps) {
     } else if (animatedHomeDb !== null) {
       subtitle = `about ${Math.round(animatedHomeDb)} dB at the home, est.`;
     }
+  } else if (emptySubtitle) {
+    subtitle = emptySubtitle;
   } else if (loading) {
     subtitle = 'Waiting for the first reading.';
   }
@@ -110,6 +119,14 @@ export function Sentence({ result, loading = false }: SentenceProps) {
               {copy.em}
             </em>
             {copy.after}
+          </>
+        ) : emptyMode === 'waiting_phones' ? (
+          <>
+            Waiting for <em className="sentence-em">phones</em>.
+          </>
+        ) : emptyMode === 'listening' ? (
+          <>
+            <em className="sentence-em">Listening</em>.
           </>
         ) : (
           <>

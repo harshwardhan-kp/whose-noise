@@ -1,7 +1,7 @@
 /**
  * DEV-ONLY MOCK SERVER (Vite plugin, never bundled into production).
- * Activated ONLY when environment variable MOCK=1 during `vite` dev server.
- * Implements /api/health, /api/demo, and /api/live/state per docs/CONTRACT.md.
+ * Activated ONLY when environment variable MOCK=1 or MOCK=live during `vite` dev server.
+ * Implements /api/health, /api/demo, /api/time, and /api/live/* per docs/CONTRACT.md.
  */
 import type { Plugin } from 'vite';
 
@@ -217,7 +217,44 @@ function clampInt(raw: string | null, fallback: number): number {
   return Math.max(0, Math.min(100, Math.round(n)));
 }
 
-export function mockApiPlugin(): Plugin {
+export interface MockApiOptions {
+  live?: boolean;
+}
+
+export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
+  const isLive = Boolean(options.live);
+  let liveTick = 0;
+  const startTime = Date.now();
+  let liveHistory: {
+    t: number;
+    verdict: string;
+    home_db: number;
+    club_a: { db: number | null; share: number | null };
+    club_b: { db: number | null; share: number | null };
+    other: { db: number | null; share: number | null };
+  }[] = [];
+
+  function seedLiveHistory() {
+    liveHistory = [];
+    const now = Date.now();
+    for (let i = 24; i >= 1; i--) {
+      const sample = buildMockDemo('a_louder', '82', '56', String(i));
+      const r = sample.result;
+      liveHistory.push({
+        t: now - i * 1000,
+        verdict: r.verdict,
+        home_db: r.home_db,
+        club_a: { db: r.sources.club_a.db, share: r.sources.club_a.share },
+        club_b: { db: r.sources.club_b.db, share: r.sources.club_b.share },
+        other: { db: r.sources.other.db, share: r.sources.other.share },
+      });
+    }
+  }
+
+  if (isLive) {
+    seedLiveHistory();
+  }
+
   return {
     name: 'whose-noise-dev-MOCK-api',
     apply: 'serve',
@@ -228,7 +265,13 @@ export function mockApiPlugin(): Plugin {
 
         if (req.method === 'GET' && url.pathname === '/api/health') {
           res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ ok: true, live: false }));
+          res.end(JSON.stringify({ ok: true, live: isLive }));
+          return;
+        }
+
+        if (req.method === 'GET' && url.pathname === '/api/time') {
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ t: Date.now() }));
           return;
         }
 
@@ -244,19 +287,100 @@ export function mockApiPlugin(): Plugin {
           return;
         }
 
-        if (req.method === 'GET' && url.pathname === '/api/live/state') {
+        if (req.method === 'GET' && url.pathname === '/api/live/info') {
           res.setHeader('Content-Type', 'application/json');
           res.end(
             JSON.stringify({
-              t: Date.now(),
+              urls: ['https://192.168.1.42:8443'],
+            }),
+          );
+          return;
+        }
+
+        if (req.method === 'POST' && url.pathname === '/api/live/reset') {
+          liveHistory = [];
+          liveTick = 0;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: true }));
+          return;
+        }
+
+        if (req.method === 'POST' && url.pathname === '/api/live/stop') {
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ ok: true }));
+          return;
+        }
+
+        if (req.method === 'POST' && url.pathname === '/api/live/chunk') {
+          const chunks: Buffer[] = [];
+          req.on('data', (c: Buffer) => chunks.push(c));
+          req.on('end', () => {
+            const buf = Buffer.concat(chunks);
+            const seq = buf.length >= 12 ? buf.readUInt32LE(8) : 0;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ ok: true, seq }));
+          });
+          return;
+        }
+
+        if (req.method === 'GET' && url.pathname === '/api/live/state') {
+          res.setHeader('Content-Type', 'application/json');
+          if (!isLive) {
+            res.end(
+              JSON.stringify({
+                t: Date.now(),
+                roles: {
+                  home: { connected: false, level_db: null },
+                  club_a: { connected: false, level_db: null },
+                  club_b: { connected: false, level_db: null },
+                },
+                waiting: 'Connect phones on the Record page to begin.',
+                result: null,
+                history: [],
+              }),
+            );
+            return;
+          }
+
+          const now = Date.now();
+          const sec = Math.floor((now - startTime) / 1000);
+          liveTick += 1;
+          const phase = sec % 24;
+          const scene = phase < 12 ? 'a_louder' : phase < 18 ? 'b_louder' : 'a_louder';
+          const aVol = scene === 'a_louder' ? '82' : '58';
+          const bVol = scene === 'b_louder' ? '80' : '56';
+          const sample = buildMockDemo(scene, aVol, bVol, String(liveTick + 100));
+          const r = sample.result;
+
+          liveHistory.push({
+            t: now,
+            verdict: r.verdict,
+            home_db: r.home_db,
+            club_a: { db: r.sources.club_a.db, share: r.sources.club_a.share },
+            club_b: { db: r.sources.club_b.db, share: r.sources.club_b.share },
+            other: { db: r.sources.other.db, share: r.sources.other.share },
+          });
+          if (liveHistory.length > 30) {
+            liveHistory = liveHistory.slice(-30);
+          }
+
+          res.end(
+            JSON.stringify({
+              t: now,
               roles: {
-                home: { connected: false, level_db: null },
-                club_a: { connected: false, level_db: null },
-                club_b: { connected: false, level_db: null },
+                home: { connected: true, level_db: r.home_db },
+                club_a: {
+                  connected: true,
+                  level_db: round1((r.sources.club_a.db ?? 60) + 19.4),
+                },
+                club_b: {
+                  connected: true,
+                  level_db: round1((r.sources.club_b.db ?? 54) + 18.2),
+                },
               },
-              waiting: 'Connect phones on the Record page to begin.',
-              result: null,
-              history: [],
+              waiting: null,
+              result: r,
+              history: liveHistory,
             }),
           );
           return;

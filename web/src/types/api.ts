@@ -75,3 +75,30 @@ export interface HistoryPoint {
   other: { db: number | null; share: number | null };
   clubs_together_share?: number;
 }
+
+export type Role = 'club_a' | 'club_b' | 'home';
+
+export interface RoleStatus {
+  connected: boolean;
+  level_db: number | null;
+}
+
+export interface LiveStateResponse {
+  t: number;
+  roles: {
+    home: RoleStatus;
+    club_a: RoleStatus;
+    club_b: RoleStatus;
+  };
+  waiting: string | null;
+  result: SplitResult | null;
+  history: HistoryPoint[];
+}
+
+export interface LiveInfoResponse {
+  urls: string[];
+}
+
+export interface TimeResponse {
+  t: number;
+}

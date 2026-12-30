@@ -3,8 +3,10 @@ import { Label } from './components/Label';
 import { Shell } from './components/Shell';
 import { fetchHealth } from './lib/api';
 import { usePathname, type RoutePath } from './lib/router';
+import { ClubPage } from './pages/ClubPage';
 import { DemoPage } from './pages/DemoPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
+import { LivePage } from './pages/LivePage';
+import { RecordPage } from './pages/RecordPage';
 import type { HealthResponse } from './types/api';
 
 export function App() {
@@ -34,6 +36,9 @@ export function App() {
     return () => controller.abort();
   }, [loadHealth]);
 
+  const resolvedHealth: HealthResponse | null =
+    health ?? (healthError ? { ok: false, live: false } : null);
+
   const effectiveRoute: RoutePath =
     pathname === '/' ? (health?.live ? '/live' : '/demo') : pathname;
 
@@ -54,38 +59,22 @@ export function App() {
         </button>
       </div>
     );
+  } else if (pathname === '/' && !health) {
+    content = (
+      <div className="page-enter">
+        <p className="sentence-sub">Connecting…</p>
+      </div>
+    );
   } else if (effectiveRoute === '/demo') {
     content = <DemoPage key="demo" />;
   } else if (effectiveRoute === '/live') {
     content = (
-      <PlaceholderPage
-        key="live"
-        title="Live dashboard is"
-        emphasis="next"
-        note="This page will show live readings from connected phones on the laptop server."
-        onNavigate={navigate}
-      />
+      <LivePage key="live" health={resolvedHealth} onNavigate={navigate} />
     );
   } else if (effectiveRoute === '/record') {
-    content = (
-      <PlaceholderPage
-        key="record"
-        title="Phone recorder is"
-        emphasis="next"
-        note="This page will stream microphone audio from each phone role."
-        onNavigate={navigate}
-      />
-    );
+    content = <RecordPage key="record" health={resolvedHealth} />;
   } else {
-    content = (
-      <PlaceholderPage
-        key="club"
-        title="Club view is"
-        emphasis="next"
-        note="This page will display per-club status and pairing links."
-        onNavigate={navigate}
-      />
-    );
+    content = <ClubPage key="club" health={resolvedHealth} />;
   }
 
   return (

@@ -5,35 +5,20 @@ import { Label } from '../components/Label';
 import { Sentence } from '../components/Sentence';
 import { Wave } from '../components/Wave';
 import { fetchDemo } from '../lib/api';
+import {
+  DEMO_SCENES,
+  isSceneId,
+  parseVolume,
+  saveStoredDemoSettings,
+} from '../lib/demoSettings';
 import type { DemoResponse, HistoryPoint, SceneId } from '../types/api';
 
-const SCENES: { id: SceneId; label: string; a: number; b: number }[] = [
-  { id: 'a_louder', label: 'A louder', a: 80, b: 55 },
-  { id: 'b_louder', label: 'B louder', a: 55, b: 80 },
-  { id: 'same_song', label: 'same song in both', a: 75, b: 75 },
-  { id: 'one_off', label: 'one club off', a: 80, b: 0 },
-];
+const SCENES = DEMO_SCENES;
 
 const POLL_MS = 2000;
 const DEBOUNCE_MS = 120;
 const IDLE_PAUSE_MS = 3 * 60 * 1000;
 const MAX_HISTORY = 30;
-
-function isSceneId(v: string | null): v is SceneId {
-  return (
-    v === 'a_louder' ||
-    v === 'b_louder' ||
-    v === 'same_song' ||
-    v === 'one_off'
-  );
-}
-
-function parseVol(raw: string | null, fallback: number): number {
-  if (raw === null || raw.trim() === '') return fallback;
-  const n = Number(raw);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.max(0, Math.min(100, Math.round(n)));
-}
 
 function readInitialParams(): { scene: SceneId; a: number; b: number } {
   const params = new URLSearchParams(window.location.search);
@@ -42,8 +27,8 @@ function readInitialParams(): { scene: SceneId; a: number; b: number } {
   const preset = SCENES.find((s) => s.id === scene) ?? SCENES[0]!;
   return {
     scene,
-    a: parseVol(params.get('a'), preset.a),
-    b: parseVol(params.get('b'), preset.b),
+    a: parseVolume(params.get('a'), preset.a),
+    b: parseVolume(params.get('b'), preset.b),
   };
 }
 
@@ -60,13 +45,15 @@ export function DemoPage() {
 
   const tickRef = useRef<number>(0);
   const abortRef = useRef<AbortController | null>(null);
+  const inFlightRef = useRef<boolean>(false);
   const debounceTimerRef = useRef<number | null>(null);
   const lastInteractionRef = useRef<number>(Date.now());
   const queryRef = useRef({ scene, a: volA, b: volB });
   queryRef.current = { scene, a: volA, b: volB };
 
-  // Sync URL query params with replaceState
+  // Sync URL query params with replaceState and persist to sessionStorage
   useEffect(() => {
+    saveStoredDemoSettings({ scene, a: volA, b: volB });
     const url = new URL(window.location.href);
     url.searchParams.set('scene', scene);
     url.searchParams.set('a', String(volA));
@@ -78,7 +65,17 @@ export function DemoPage() {
   }, [scene, volA, volB]);
 
   const requestTick = useCallback(
-    async (opts?: { scene?: SceneId; a?: number; b?: number }) => {
+    async (opts?: {
+      scene?: SceneId;
+      a?: number;
+      b?: number;
+      userChange?: boolean;
+    }) => {
+      // Background 2s ticks are skipped while a request is already in flight
+      if (!opts?.userChange && inFlightRef.current) {
+        return;
+      }
+
       const q = {
         scene: opts?.scene ?? queryRef.current.scene,
         a: opts?.a ?? queryRef.current.a,
@@ -87,11 +84,12 @@ export function DemoPage() {
       const t = tickRef.current;
       tickRef.current += 1;
 
-      if (abortRef.current) {
+      if (opts?.userChange && abortRef.current) {
         abortRef.current.abort();
       }
       const controller = new AbortController();
       abortRef.current = controller;
+      inFlightRef.current = true;
 
       try {
         const res = await fetchDemo({ ...q, t }, controller.signal);
@@ -127,6 +125,11 @@ export function DemoPage() {
         const message =
           err instanceof Error ? err.message : 'Unable to reach demo API.';
         setError(message);
+      } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          inFlightRef.current = false;
+        }
       }
     },
     [],
@@ -136,7 +139,7 @@ export function DemoPage() {
     lastInteractionRef.current = Date.now();
     setPaused((wasPaused) => {
       if (wasPaused) {
-        void requestTick();
+        void requestTick({ userChange: true });
       }
       return false;
     });
@@ -144,9 +147,11 @@ export function DemoPage() {
 
   // Initial fetch on mount
   useEffect(() => {
-    void requestTick();
+    void requestTick({ userChange: true });
     return () => {
       abortRef.current?.abort();
+      abortRef.current = null;
+      inFlightRef.current = false;
       if (debounceTimerRef.current !== null) {
         window.clearTimeout(debounceTimerRef.current);
       }
@@ -159,7 +164,7 @@ export function DemoPage() {
       lastInteractionRef.current = Date.now();
       setPaused((wasPaused) => {
         if (wasPaused) {
-          void requestTick();
+          void requestTick({ userChange: true });
           return false;
         }
         return false;
@@ -213,7 +218,12 @@ export function DemoPage() {
       }
       debounceTimerRef.current = window.setTimeout(() => {
         debounceTimerRef.current = null;
-        void requestTick({ scene: nextScene, a: nextA, b: nextB });
+        void requestTick({
+          scene: nextScene,
+          a: nextA,
+          b: nextB,
+          userChange: true,
+        });
       }, DEBOUNCE_MS);
     },
     [requestTick],
@@ -230,7 +240,12 @@ export function DemoPage() {
       window.clearTimeout(debounceTimerRef.current);
       debounceTimerRef.current = null;
     }
-    void requestTick({ scene: nextScene, a: preset.a, b: preset.b });
+    void requestTick({
+      scene: nextScene,
+      a: preset.a,
+      b: preset.b,
+      userChange: true,
+    });
   };
 
   const handleVolAChange = (nextA: number) => {
@@ -247,8 +262,8 @@ export function DemoPage() {
 
   return (
     <div className="page-enter">
-      <div className="demo-grid">
-        <div className="demo-primary">
+      <div className="demo-grid demo-grid--phone-order">
+        <div className="demo-top">
           {error && !data ? (
             <div className="error-banner" role="alert">
               <Label tone="ink">error</Label>
@@ -259,7 +274,7 @@ export function DemoPage() {
                 className="action-btn"
                 onClick={() => {
                   markActive();
-                  void requestTick();
+                  void requestTick({ userChange: true });
                 }}
               >
                 retry
@@ -279,7 +294,7 @@ export function DemoPage() {
                     className="action-btn"
                     onClick={() => {
                       markActive();
-                      void requestTick();
+                      void requestTick({ userChange: true });
                     }}
                   >
                     retry
@@ -291,27 +306,6 @@ export function DemoPage() {
                 result={data ? data.result : null}
                 truth={data ? data.truth : null}
               />
-
-              <div className="demo-lower">
-                <History points={history} maxColumns={MAX_HISTORY} label="last minute" />
-
-                <section className="waves-section" aria-label="Audio waveforms">
-                  <Label>waveforms</Label>
-                  <div className="waves-grid">
-                    <Wave label="home" samples={data ? data.waves.home : null} delayMs={0} />
-                    <Wave
-                      label="club A"
-                      samples={data ? data.waves.club_a : null}
-                      delayMs={400}
-                    />
-                    <Wave
-                      label="club B"
-                      samples={data ? data.waves.club_b : null}
-                      delayMs={800}
-                    />
-                  </div>
-                </section>
-              </div>
             </>
           )}
         </div>
@@ -398,6 +392,29 @@ export function DemoPage() {
             </div>
           )}
         </aside>
+
+        {!(error && !data) && (
+          <div className="demo-lower">
+            <History points={history} maxColumns={MAX_HISTORY} label="last minute" />
+
+            <section className="waves-section" aria-label="Audio waveforms">
+              <Label>waveforms</Label>
+              <div className="waves-grid">
+                <Wave label="home" samples={data ? data.waves.home : null} delayMs={0} />
+                <Wave
+                  label="club A"
+                  samples={data ? data.waves.club_a : null}
+                  delayMs={400}
+                />
+                <Wave
+                  label="club B"
+                  samples={data ? data.waves.club_b : null}
+                  delayMs={800}
+                />
+              </div>
+            </section>
+          </div>
+        )}
       </div>
     </div>
   );
