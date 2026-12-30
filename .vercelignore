@@ -1,0 +1,17 @@
+.git/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.vercel/
+.env*
+certs/
+*.pem
+*.wav
+.DS_Store
+.agents/
+.gemini/
+tests/
+docs/
+web/node_modules/
+web/dist/

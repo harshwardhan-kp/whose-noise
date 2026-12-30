@@ -51,7 +51,7 @@ def make_scene(scene, vol_a=None, vol_b=None, seed=0, seconds=8.0, **options) ->
     - client binary, 200 ms chunk: float64 LE = server-clock ms of the FIRST sample, uint32 LE = sequence number, then 1600 int16 LE samples at 8 kHz
     - server text `{"type":"ack","seq":n}` for each chunk; `{"type":"replaced"}` then close if another phone takes the role
   - `POST /api/live/chunk?role=..` same binary body -> `{"ok":true,"seq":n}`. Fallback when WebSocket is refused.
-  - `POST /api/live/stop?role=..` wipes that role's audio
+  - `POST /api/live/stop?role=..&client=..` wipes that role's audio (ignored if another phone has since taken the role)
   - `POST /api/live/reset` clears history and audio
   - `GET /api/live/info` -> `{"urls": ["https://192.168.1.5:8443"]}`
   - `GET /api/live/state` (pages poll once a second) ->
