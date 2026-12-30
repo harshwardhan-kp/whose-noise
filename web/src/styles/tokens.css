@@ -1,0 +1,38 @@
+:root {
+  /* Editorial antimattr palette — strictly these 7 colors */
+  --paper: #EEEEEE;
+  --ink: #0D0D0D;
+  --dark: #141414;
+  --fill: #E2E2E2;
+  --line: #BABABA;
+  --grey: #5E5E5E;
+  --accent: #E10909;
+
+  /* Typography */
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-sans: 'Schibsted Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Layout & rhythm */
+  --gutter: 16px;
+  --section-gap: 44px;
+  --max-width: 1360px;
+  --radius: 2px;
+
+  /* Motion */
+  --ease-quiet: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-bar: 700ms;
+  --dur-page: 280ms;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --gutter: 32px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --gutter: 48px;
+  }
+}
