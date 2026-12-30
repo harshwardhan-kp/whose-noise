@@ -170,7 +170,7 @@ def test_vercel_deployment_files() -> None:
     assert cfg["outputDirectory"] == "web/dist"
     assert cfg["regions"] == ["bom1"]
     fn_cfg = cfg["functions"]["api/index.py"]
-    assert 128 <= fn_cfg["memory"] <= 1024
+    assert cfg["framework"] is None  # the FastAPI preset skips the Python install and breaks the API
     assert 5 <= fn_cfg["maxDuration"] <= 60
     assert "web" in fn_cfg["excludeFiles"]
     assert "tests" in fn_cfg["excludeFiles"]
