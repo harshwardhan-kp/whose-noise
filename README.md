@@ -7,7 +7,7 @@ recordings, and works out how much of the sound at the home came from club A, cl
 > **This is a practice prototype, made before Goa Buildathon '27.** The event entry will be
 > written fresh during the 36 hours, because the event's rules require that.
 
-**Demo:** DEMO_URL (works by itself, no phones or laptop needed)
+**Demo:** https://whose-noise.vercel.app (works by itself, no phones or laptop needed)
 
 ## How it works
 
@@ -33,7 +33,17 @@ they are mixed. No real recordings from clubs or homes have been tested.
 
 100 scenes per row. dB error is median / 95th percentile / worst.
 
-RESULTS
+| Scene | Right answer | Clubs, dB error | Other, dB error |
+|---|---|---|---|
+| A louder | 100/100 | 0.4 / 0.9 / 1.5 | 2.1 / 3.7 / 3.9 |
+| B louder | 100/100 | 0.4 / 0.8 / 1.7 | 1.9 / 3.1 / 4.7 |
+| A slightly louder | 99/100 | 0.4 / 0.9 / 2.0 | 1.7 / 2.5 / 2.9 |
+| Same song in both | 100/100 | - | - |
+| Club B off | 100/100 | 0.4 / 0.8 / 1.4 | 2.0 / 3.2 / 4.1 |
+| Both clubs off | 100/100 | - | 0.0 / 0.0 / 0.1 |
+| Different songs, same tempo | 100/100 | 0.5 / 1.1 / 1.9 | 2.3 / 3.9 / 4.2 |
+| Silent club's phone overhears A | 100/100 | 0.4 / 0.8 / 1.2 | 2.0 / 3.2 / 3.7 |
+| Fast clock drift (50 ppm) | 100/100 | 0.5 / 1.1 / 2.3 | 2.6 / 4.1 / 4.7 |
 
 - **Clubs:** typically within 0.5 dB.
 - **"Other" reads too high,** by about 2 dB when it is small. Crowd noise at the club phone and long echoes
@@ -115,7 +125,7 @@ Nothing in the app needs an API key, an AI model or a command-line agent.
 ## Limits
 
 - Not tested yet: real phones, real rooms, real clubs. Live mode was checked with three Chrome browsers on one Mac,
-  fed generated audio through the real microphone code.
+  fed generated audio through the real microphone code, over WebSocket and over the fallback.
 - Two clubs only. Sound travel plus clock error must stay under 1.5 seconds, roughly 400 m.
 - Phones that force noise suppression on will distort the result. The recorder warns when it can detect this.
 - Mixes that share a beat, or two rooms playing very similar tracks, can move towards "can't tell".

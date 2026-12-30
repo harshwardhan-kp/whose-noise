@@ -244,9 +244,6 @@ export function LivePage({ health, onNavigate }: LivePageProps) {
                 );
               })}
             </ul>
-            {liveState?.waiting && (
-              <p className="live-waiting-text">{liveState.waiting}</p>
-            )}
           </section>
 
           {recordUrl && (
