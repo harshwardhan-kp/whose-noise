@@ -1,0 +1,14 @@
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.vercel/
+.env*
+certs/
+*.pem
+*.wav
+.DS_Store
+.agents/
+.gemini/
