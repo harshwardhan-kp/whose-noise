@@ -7,6 +7,9 @@ import type { SplitResult, Verdict } from '../types/api';
 
 export type ClubId = 'a' | 'b';
 
+/** From this share on, a club that is not the main source still hears "partly you". */
+const PARTLY_SHARE = 0.2;
+
 export interface ClubVerdictCopy {
   before: string;
   em: string;
@@ -16,10 +19,22 @@ export interface ClubVerdictCopy {
 }
 
 export function getClubVerdictCopy(
-  verdict: Verdict,
+  result: SplitResult,
   club: ClubId,
 ): ClubVerdictCopy {
+  const verdict: Verdict = result.verdict;
   const myKey = club === 'a' ? 'club_a' : 'club_b';
+  const mine = result.sources[myKey];
+
+  if (mine.has_ref === false) {
+    return {
+      before: 'No phone at ',
+      em: 'this',
+      after: ' club.',
+      accent: false,
+      plain: 'No phone at this club.',
+    };
+  }
 
   if (verdict === myKey) {
     return {
@@ -55,6 +70,15 @@ export function getClubVerdictCopy(
       after: '.',
       accent: false,
       plain: "It's quiet.",
+    };
+  }
+  if ((mine.share ?? 0) >= PARTLY_SHARE) {
+    return {
+      before: "It's ",
+      em: 'partly',
+      after: ' you.',
+      accent: false,
+      plain: "It's partly you.",
     };
   }
   // Other club or other ambient source
@@ -210,7 +234,7 @@ export async function renderRecordCardPng(
   const contentW = CARD_W - MARGIN * 2;
   const clubLabel = snapshot.club === 'a' ? 'Club A' : 'Club B';
   const sourceLine = snapshot.isLive ? 'live phones' : '[demo, generated audio]';
-  const verdictCopy = getClubVerdictCopy(snapshot.result.verdict, snapshot.club);
+  const verdictCopy = getClubVerdictCopy(snapshot.result, snapshot.club);
   const clubSource =
     snapshot.club === 'a'
       ? snapshot.result.sources.club_a

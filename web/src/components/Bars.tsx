@@ -16,6 +16,7 @@ interface BarRowProps {
   accent?: boolean;
   hatched?: boolean;
   muted?: boolean;
+  noPhone?: boolean;
   patternId: string;
 }
 
@@ -31,6 +32,7 @@ function BarRow({
   accent = false,
   hatched = false,
   muted = false,
+  noPhone = false,
   patternId,
 }: BarRowProps) {
   const pctTarget = share !== null ? clamp01(share) * 100 : null;
@@ -53,7 +55,7 @@ function BarRow({
       <div
         className="bar-track"
         role="img"
-        aria-label={`${name}: ${pctTarget !== null ? `${Math.round(pctTarget)}%` : 'unavailable'}${
+        aria-label={`${name}: ${noPhone ? 'no phone' : pctTarget !== null ? `${Math.round(pctTarget)}%` : 'unavailable'}${
           db !== null ? `, estimated ${Math.round(db)} dB` : ''
         }`}
       >
@@ -101,10 +103,16 @@ function BarRow({
 
       <div className="bar-metrics">
         <span className="bar-pct">
-          {animPct !== null ? `${Math.round(animPct)}%` : '—'}
+          {animPct !== null && !noPhone ? `${Math.round(animPct)}%` : '—'}
         </span>
         <span className="bar-db">
-          {animDb !== null ? `est. ${Math.round(animDb)} dB` : 'not heard'}
+          {noPhone
+            ? 'no phone'
+            : animDb !== null
+              ? `est. ${Math.round(animDb)} dB`
+              : share === null
+                ? '\u00A0'
+                : 'not heard'}
         </span>
       </div>
     </div>
@@ -154,6 +162,7 @@ export function Bars({ result, truth = null }: BarsProps) {
               db={result ? result.sources.club_a.db : null}
               truthShare={truth ? truth.club_a.share : null}
               accent={verdict === 'club_a' || verdict === 'both'}
+              noPhone={result?.sources.club_a.has_ref === false}
               patternId={`${baseId}-a`}
             />
             <BarRow
@@ -162,6 +171,7 @@ export function Bars({ result, truth = null }: BarsProps) {
               db={result ? result.sources.club_b.db : null}
               truthShare={truth ? truth.club_b.share : null}
               accent={verdict === 'club_b' || verdict === 'both'}
+              noPhone={result?.sources.club_b.has_ref === false}
               patternId={`${baseId}-b`}
             />
             <BarRow

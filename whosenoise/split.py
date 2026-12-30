@@ -342,7 +342,7 @@ def _source_db(home_db: float, share: float) -> float | None:
     return round(float(home_db + 10.0 * math.log10(share)), 1)
 
 
-def split(
+def _estimate(
     home: Any,
     club_a: Any,
     club_b: Any,
@@ -666,3 +666,21 @@ def split(
         },
         "window_s": window_s,
     }
+
+
+def split(
+    home: Any,
+    club_a: Any,
+    club_b: Any,
+    fs: int = FS,
+    max_lag_s: float = 1.5,
+) -> dict[str, Any]:
+    """Estimate how much of the sound at home came from club A, club B and other.
+
+    `has_ref` marks clubs we actually listened to. Without a reference a club's
+    sound lands in "other", so it must be shown as unknown, not as silent.
+    """
+    result = _estimate(home, club_a, club_b, fs=fs, max_lag_s=max_lag_s)
+    for name, ref in (("club_a", club_a), ("club_b", club_b)):
+        result["sources"][name]["has_ref"] = ref is not None and bool(np.any(np.asarray(ref)))
+    return result

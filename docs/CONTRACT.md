@@ -36,6 +36,7 @@ def make_scene(scene, vol_a=None, vol_b=None, seed=0, seconds=8.0, **options) ->
 ```
 - `share` is a share of sound ENERGY, 0..1. The three shares sum to 1. dB values never sum.
 - `db` is null when `heard` is false or when the clubs can't be told apart.
+- `has_ref` (clubs only): false when no phone was listening at that club. Its sound is then inside `other`, so pages say "no phone", never "not heard".
 - `cant_tell`: club_a and club_b have null db and null share; `clubs_together` and `other` are still filled.
 - `both`: the clubs are within 1.5 dB of each other and together the main source.
 

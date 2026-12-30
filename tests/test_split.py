@@ -105,6 +105,7 @@ def test_missing_silent_and_quiet_inputs():
     x = make_scene("a_louder", seed=3)
     r = split(x.home, x.club_a, None)
     assert r["verdict"] == "club_a" and r["reason"] and not r["sources"]["club_b"]["heard"]
+    assert r["sources"]["club_a"]["has_ref"] and not r["sources"]["club_b"]["has_ref"]
     r = split(x.home, np.zeros_like(x.home), x.club_b)
     assert not r["sources"]["club_a"]["heard"] and r["reason"]
     assert split(x.home, None, None)["verdict"] == "other"

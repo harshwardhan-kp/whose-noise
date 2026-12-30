@@ -142,7 +142,7 @@ export function ClubPage({ health }: ClubPageProps) {
       : null,
   );
 
-  const verdictCopy = result ? getClubVerdictCopy(result.verdict, club) : null;
+  const verdictCopy = result ? getClubVerdictCopy(result, club) : null;
 
   const handleSave = async () => {
     if (!reading || !reading.result || saving) return;
@@ -243,6 +243,8 @@ export function ClubPage({ health }: ClubPageProps) {
               sound energy at the home
             </p>
           </>
+        ) : result && clubSource?.has_ref === false ? (
+          <p className="club-not-heard">so its share is unknown</p>
         ) : result ? (
           <p className="club-not-heard">not heard at the home</p>
         ) : (
@@ -254,7 +256,7 @@ export function ClubPage({ health }: ClubPageProps) {
         <button
           type="button"
           className="action-btn club-save-btn"
-          disabled={!result || saving}
+          disabled={!result || saving || clubSource?.has_ref === false}
           onClick={() => void handleSave()}
         >
           {saving ? 'saving…' : 'save the record'}

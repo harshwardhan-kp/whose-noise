@@ -13,6 +13,8 @@ export interface SourceEstimate {
   share: number | null;
   heard: boolean;
   delay_ms?: number | null;
+  /** Clubs only: false when no phone was listening there. */
+  has_ref?: boolean;
 }
 
 export interface SplitResult {
